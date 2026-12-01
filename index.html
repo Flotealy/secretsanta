@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa</title>
+<style>
+  :root { --fg: #111; --muted: #888; --line: #e5e5e5; --bg: #fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #eee; --muted: #777; --line: #2a2a2a; --bg: #111; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    display: flex; justify-content: center; padding: 12vh 1.5rem 4rem;
+  }
+  main { width: 100%; max-width: 420px; }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0 0 2.5rem; letter-spacing: .02em; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .4rem; }
+  textarea, input {
+    width: 100%; font: inherit; color: inherit; background: transparent;
+    border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+    padding: .5rem 0; outline: none; resize: vertical;
+  }
+  textarea:focus, input:focus { border-bottom-color: var(--fg); }
+  textarea { min-height: 7rem; }
+  .field { margin-bottom: 1.8rem; }
+  .sep { width: 5rem; }
+  button {
+    font: inherit; color: var(--bg); background: var(--fg); border: 0;
+    padding: .6rem 1.2rem; cursor: pointer;
+  }
+  button.ghost { background: none; color: var(--muted); padding: .6rem 0; margin-left: 1.2rem; }
+  button.ghost:hover { color: var(--fg); }
+  #error { color: var(--muted); font-size: .85rem; margin-top: 1rem; min-height: 1.3em; }
+  ul { list-style: none; padding: 0; margin: 2rem 0 0; }
+  li {
+    display: flex; justify-content: space-between; gap: 1rem;
+    padding: .7rem 0; border-top: 1px solid var(--line); cursor: pointer;
+  }
+  li:last-child { border-bottom: 1px solid var(--line); }
+  .to { color: var(--muted); }
+  li.show .to { color: var(--fg); }
+  .hint { font-size: .75rem; color: var(--muted); margin-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>secret santa</h1>
+
+  <div class="field">
+    <label for="names">noms</label>
+    <textarea id="names" placeholder="Alice, Bob, Camille, David"></textarea>
+  </div>
+
+  <div class="field">
+    <label for="sep">séparateur <span>(vide = retour à la ligne)</span></label>
+    <input id="sep" class="sep" value="," maxlength="5" autocomplete="off" spellcheck="false">
+  </div>
+
+  <button id="go">tirer</button>
+  <button id="toggle" class="ghost" hidden>tout afficher</button>
+  <div id="error"></div>
+
+  <ul id="out"></ul>
+  <p class="hint" id="hint" hidden>clique sur une ligne pour révéler à qui la personne offre.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function parse(text, sep) {
+  const parts = sep === "" ? text.split(/\r?\n/) : text.split(sep);
+  return parts.map(s => s.trim()).filter(Boolean);
+}
+
+function shuffle(a) {
+  const r = new Uint32Array(1);
+  for (let i = a.length - 1; i > 0; i--) {
+    // tirage non biaisé
+    const max = Math.floor(0x100000000 / (i + 1)) * (i + 1);
+    do { crypto.getRandomValues(r); } while (r[0] >= max);
+    const j = r[0] % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// On mélange la liste puis chacun offre au suivant (le dernier au premier).
+// Ça forme une seule boucle : personne ne se tire lui-même.
+function draw(names) {
+  const order = shuffle([...names]);
+  return order.map((n, i) => [n, order[(i + 1) % order.length]]);
+}
+
+$("go").onclick = () => {
+  const names = parse($("names").value, $("sep").value);
+  $("error").textContent = "";
+  $("out").innerHTML = "";
+  $("toggle").hidden = $("hint").hidden = true;
+
+  if (new Set(names.map(n => n.toLowerCase())).size !== names.length) {
+    $("error").textContent = "il y a des doublons dans les noms.";
+    return;
+  }
+  if (names.length < 3) {
+    $("error").textContent = "il faut au moins 3 personnes.";
+    return;
+  }
+
+  // affichage dans l'ordre alphabétique pour ne pas révéler la boucle
+  const pairs = draw(names).sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [from, to] of pairs) {
+    const li = document.createElement("li");
+    const a = document.createElement("span");
+    const b = document.createElement("span");
+    a.textContent = from;
+    b.textContent = "→ ••••";
+    b.className = "to";
+    li.append(a, b);
+    li.onclick = () => {
+      const on = li.classList.toggle("show");
+      b.textContent = on ? "→ " + to : "→ ••••";
+    };
+    $("out").append(li);
+  }
+  $("toggle").hidden = $("hint").hidden = false;
+  $("toggle").textContent = "tout afficher";
+};
+
+$("toggle").onclick = () => {
+  const items = [...$("out").children];
+  const reveal = items.some(li => !li.classList.contains("show"));
+  items.forEach(li => {
+    if (li.classList.contains("show") !== reveal) li.click();
+  });
+  $("toggle").textContent = reveal ? "tout masquer" : "tout afficher";
+};
+</script>
+</body>
+</html>
