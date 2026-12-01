@@ -32,6 +32,7 @@
     padding: .6rem 1.2rem; cursor: pointer;
   }
   button.ghost { background: none; color: var(--muted); padding: .6rem 0; margin-left: 1.2rem; }
+  button[hidden] { display: none; }
   button.ghost:hover { color: var(--fg); }
   #error { color: var(--muted); font-size: .85rem; margin-top: 1rem; min-height: 1.3em; }
   ul { list-style: none; padding: 0; margin: 2rem 0 0; }
@@ -61,6 +62,7 @@
 
   <button id="go">tirer</button>
   <button id="toggle" class="ghost" hidden>tout afficher</button>
+  <button id="export" class="ghost" hidden>exporter</button>
   <div id="error"></div>
 
   <ul id="out"></ul>
@@ -69,6 +71,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
+let lastPairs = [];
 
 function parse(text, sep) {
   const parts = sep === "" ? text.split(/\r?\n/) : text.split(sep);
@@ -98,7 +101,7 @@ $("go").onclick = () => {
   const names = parse($("names").value, $("sep").value);
   $("error").textContent = "";
   $("out").innerHTML = "";
-  $("toggle").hidden = $("hint").hidden = true;
+  $("toggle").hidden = $("export").hidden = $("hint").hidden = true;
 
   if (new Set(names.map(n => n.toLowerCase())).size !== names.length) {
     $("error").textContent = "il y a des doublons dans les noms.";
@@ -111,6 +114,7 @@ $("go").onclick = () => {
 
   // affichage dans l'ordre alphabétique pour ne pas révéler la boucle
   const pairs = draw(names).sort((a, b) => a[0].localeCompare(b[0]));
+  lastPairs = pairs;
   for (const [from, to] of pairs) {
     const li = document.createElement("li");
     const a = document.createElement("span");
@@ -125,8 +129,20 @@ $("go").onclick = () => {
     };
     $("out").append(li);
   }
-  $("toggle").hidden = $("hint").hidden = false;
+  $("toggle").hidden = $("export").hidden = $("hint").hidden = false;
   $("toggle").textContent = "tout afficher";
+};
+
+$("export").onclick = () => {
+  const text = lastPairs.map(([a, b]) => a + " -> " + b).join("
+") + "
+";
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "secret-santa.txt";
+  a.click();
+  URL.revokeObjectURL(url);
 };
 
 $("toggle").onclick = () => {
